@@ -1,7 +1,7 @@
 import { ingredientName,ingredients } from '../data/seed'
 import { transition,type Action,type Transition,type ActionResult } from './actions'
 import { isTrading,bowlFor,orderFor,type Bowl,type GameState } from './state'
-import { START,WALK_SPEED,RUN_SPEED,walkable,nearestStation,stationById,type KitchenState,type Point,type Station } from './kitchenLayout'
+import { START,WALK_SPEED,RUN_SPEED,walkable,nearestStation,type KitchenState,type Point,type Station } from './kitchenLayout'
 
 export function createKitchen(s:GameState):KitchenState{
  // v0.0.1 saves didn't record positions. Preserve each bowl's contents/status;
@@ -54,17 +54,17 @@ export function interactionHint(s:GameState,st:Station|undefined):string {
  if(!st)return '시설 가까이 이동하세요.'
  const held=s.kitchen?.held,b=heldBowl(s),at=atStation(s,st.id)[0]
  switch(st.kind){
-  case 'noodle':return held?.kind==='noodle'?'E · 면 돌려놓기':held?'손이 비어 있어야 해요':'E · 면 집기'
-  case 'rack':return held?'E · 빈 그릇 내려놓기':'E · 그릇 집기'
-  case 'pot':{const p=s.pots.find(x=>x.id===st.id)!;return p.status==='boiling'?(b?'SPACE · 면 건지기':'빈 그릇 필요 · Q 면 폐기'):(held?.kind==='noodle'?'SPACE · 면 삶기':'생면을 가져오세요')}
+  case 'noodle':return held?.kind==='noodle'?'SPACE · 면 돌려놓기':held?'손이 비어 있어야 해요':'SPACE · 면 집기'
+  case 'rack':return b?(b.status==='dirty'||b.foodCost?'깨끗한 빈 그릇만 반납 가능':'SPACE · 빈 그릇 내려놓기'):held?'먼저 생면을 반납하세요':at?'SPACE · 그릇 집기':'빈 그릇이 없어요'
+  case 'pot':{const p=s.pots.find(x=>x.id===st.id)!;return p.status==='boiling'?(b?.status==='assembling'&&!b.noodleId?'SPACE · 면 건지기':'빈 그릇 필요 · Q 면 폐기'):(held?.kind==='noodle'?'SPACE · 면 삶기':'생면을 가져오세요')}
   case 'broth':case 'topping':return b?.status==='assembling'?'SPACE · '+st.label+' 담기':'그릇을 가져오세요'
-  case 'seat':return at?(at.status==='served'?'식사 중 · 잠시 기다리세요':'E · 사용한 그릇 회수'):b?'SPACE · 서빙':'완성된 라멘을 가져오세요'
-  case 'sink':return at?(at.status==='washing'?'세척 중…':'E · 깨끗한 그릇 집기'):b?.status==='dirty'?'SPACE · 세척 시작':'더러운 그릇을 가져오세요'
-  case 'prep':return at?'E · 그릇 집기':b?'E · 그릇 내려놓기':'빈 작업대'
-  case 'bin':return b?'SPACE · 내용물 폐기':held?'E · 생면 반납':'폐기할 그릇을 가져오세요'
+  case 'seat':return at?(at.status==='served'?'식사 중 · 잠시 기다리세요':held?'빈손으로 그릇을 회수하세요':'SPACE · 사용한 그릇 회수'):b?'SPACE · 서빙':'완성된 라멘을 가져오세요'
+  case 'sink':return at?(at.status==='washing'?'세척 중…':held?'빈손으로 그릇을 회수하세요':'SPACE · 깨끗한 그릇 집기'):b?.status==='dirty'?'SPACE · 세척 시작':'더러운 그릇을 가져오세요'
+  case 'prep':return at?(held?'작업대에 그릇이 있어요':'SPACE · 그릇 집기'):b?'SPACE · 그릇 내려놓기':'빈 작업대'
+  case 'bin':return b?.status==='assembling'?'SPACE · 내용물 폐기':held?.kind==='noodle'?'SPACE · 생면 반납':'폐기할 그릇을 가져오세요'
  }
 }
-export function spatialAction(prev:GameState,key:'carry'|'use'|'discard'):Transition{
+export function spatialAction(prev:GameState,key:'use'|'discard'):Transition{
  if(!isTrading(prev)||prev.paused)return response(prev,false,'영업 중에만 조작할 수 있어요')
  const s=structuredClone(prev),k=ensureKitchen(s),st=nearestStation(k.player)
  const fail=(m:string)=>response(prev,false,m)
@@ -85,31 +85,24 @@ export function spatialAction(prev:GameState,key:'carry'|'use'|'discard'):Transi
  if(key==='discard'){
   return st.kind==='pot'&&s.pots.find(p=>p.id===st.id)?.status==='boiling'?engine({type:'DISCARD_POT',potId:st.id}):fail('Q는 삶는 면을 폐기할 때 사용해요')
  }
- if(key==='carry'){
-  switch(st.kind){
-   case 'noodle':
-    if(held?.kind==='noodle'){k.held=null;return ok('생면을 보관대에 돌려놓았어요')}
-    if(held)return fail('먼저 들고 있는 물건을 내려놓으세요')
-    if(!st.ingredient||!(s.inventory[st.ingredient]>0))return fail('면 재고가 부족해요')
-    k.held={kind:'noodle',id:st.ingredient};return ok(ingredientName(st.ingredient)+'을 집었어요')
-   case 'rack':
-    if(b){
-     if(b.status==='dirty'||b.foodCost)return fail('빈 깨끗한 그릇만 보관할 수 있어요')
-     if(b.status==='assembling')return engine({type:'DISCARD_BOWL',bowlId:b.id},next=>{next.kitchen!.held=null;next.kitchen!.locations[b.id]='rack'})
-     return drop('rack')
-    }
-    if(held)return fail('먼저 생면을 내려놓으세요')
-    return at.length?take(at.find(x=>x.status==='clean')??at[0]):fail('빈 그릇이 없어요')
-   case 'prep':
-    if(b)return at.length?fail('작업대에 이미 그릇이 있어요'):drop(st.id)
-    return at.length?take(at[0]):fail('작업대가 비어 있어요')
-   case 'seat':return at.length?take(at[0]):fail('회수할 그릇이 없어요')
-   case 'sink':return at.length?take(at[0]):fail('세척대에 그릇이 없어요')
-   case 'bin':if(held?.kind==='noodle'){k.held=null;return ok('생면을 반납했어요')}break
-  }
-  return fail('이곳에서는 SPACE로 조리하세요')
- }
+ // One context-sensitive interaction: pickup and cooking are not separate modes.
  switch(st.kind){
+  case 'noodle':
+   if(held?.kind==='noodle'){k.held=null;return ok('생면을 보관대에 돌려놓았어요')}
+   if(held)return fail('먼저 들고 있는 물건을 내려놓으세요')
+   if(!st.ingredient||!(s.inventory[st.ingredient]>0))return fail('면 재고가 부족해요')
+   k.held={kind:'noodle',id:st.ingredient};return ok(ingredientName(st.ingredient)+'을 집었어요')
+  case 'rack':
+   if(b){
+    if(b.status==='dirty'||b.foodCost)return fail('빈 깨끗한 그릇만 보관할 수 있어요')
+    if(b.status==='assembling')return engine({type:'DISCARD_BOWL',bowlId:b.id},next=>{next.kitchen!.held=null;next.kitchen!.locations[b.id]='rack'})
+    return drop('rack')
+   }
+   if(held)return fail('먼저 생면을 내려놓으세요')
+   return at.length?take(at.find(x=>x.status==='clean')??at[0]):fail('빈 그릇이 없어요')
+  case 'prep':
+   if(b)return at.length?fail('작업대에 이미 그릇이 있어요'):drop(st.id)
+   return at.length?take(at[0]):fail('작업대가 비어 있어요')
   case 'pot':{
    const p=s.pots.find(p=>p.id===st.id)!
    if(p.status==='idle'){
@@ -124,18 +117,19 @@ export function spatialAction(prev:GameState,key:'carry'|'use'|'discard'):Transi
    return st.kind==='broth'?engine({type:'ADD_BROTH',bowlId:b.id,brothId:st.ingredient!}):engine({type:'ADD_TOPPING',bowlId:b.id,toppingId:st.ingredient!})
   case 'seat':{
    const seat=s.seats.find(x=>x.id===st.id),o=orderFor(s,seat?.orderId??null)
-   if(at.length)return fail('손님이 식사를 마치면 그릇을 회수하세요')
+   if(at.length)return held?fail('빈손으로 손님의 그릇을 회수하세요'):take(at[0])
    if(!o)return fail('대기 중인 주문이 없는 자리예요')
    if(!b||b.status!=='assembling'||!b.noodleId||!b.brothId)return fail('면과 육수를 담은 그릇을 가져오세요')
    return engine({type:'SERVE_ORDER',orderId:o.id,bowlId:b.id},next=>{next.kitchen!.held=null;next.kitchen!.locations[b.id]=st.id})
   }
   case 'sink':
-   if(at.length)return fail('세척대가 차 있어요. 세척한 그릇을 먼저 집으세요')
+   if(at.length)return held?fail('세척대가 차 있어요. 빈손으로 세척한 그릇을 회수하세요'):take(at[0])
    if(!b||b.status!=='dirty')return fail('사용한 그릇을 가져오세요')
    return engine({type:'WASH_BOWL',bowlId:b.id},next=>{next.kitchen!.held=null;next.kitchen!.locations[b.id]='sink'})
   case 'bin':
+   if(held?.kind==='noodle'){k.held=null;return ok('생면을 반납했어요')}
    if(!b||b.status!=='assembling')return fail('조리 중인 그릇을 가져오세요')
    return engine({type:'DISCARD_BOWL',bowlId:b.id})
-  default:return fail('이곳에서는 E로 물건을 집거나 내려놓으세요')
+  default:return fail('상호작용할 수 없는 시설이에요')
  }
 }

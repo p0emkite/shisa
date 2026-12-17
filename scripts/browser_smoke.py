@@ -1,4 +1,4 @@
-"""Chromium smoke: real keyboard movements and proximity interactions on built v0.0.2.
+"""Chromium smoke: real keyboard movements and proximity interactions on built v0.0.3.
 Set RAMEN_TEST_URL to the built standalone HTML or served dist. No game state mutation.
 """
 import json, os, re, math
@@ -53,9 +53,9 @@ def serve_first(p):
     oid=choose_order(p);tick(p,2100)
     st=save(p);o=next(x for x in st['orders'] if x['id']==oid)
     e=o['expected']
-    use(p,e['noodleId'],'e');assert save(p)['kitchen']['held']['kind']=='noodle'
+    use(p,e['noodleId'],'Space');assert save(p)['kitchen']['held']['kind']=='noodle'
     use(p,'pot1');assert save(p)['pots'][0]['status']=='boiling'
-    use(p,'rack','e');bid=save(p)['kitchen']['held']['id']
+    use(p,'rack','Space');bid=save(p)['kitchen']['held']['id']
     go(p,'pot1')
     elapsed=float(re.search(r'([0-9.]+)초', p.locator('[data-pot-label="pot1"]').inner_text()).group(1))*1000
     target=save(p)['pots'][0]['displayTargetMs']
@@ -69,10 +69,10 @@ def serve_first(p):
     receipt=next(r for r in save(p)['receipts'] if r['orderId']==oid)
     assert receipt['result']=='served' and receipt['score']>=95,receipt
     print('Served with keyboard',e['recipeId'],receipt,flush=True)
-    tick(p,2100);use(p,o['seatId'],'e')
+    tick(p,2100);use(p,o['seatId'],'Space')
     assert next(b for b in save(p)['bowls'] if b['id']==bid)['status']=='dirty'
-    use(p,'sink');tick(p,2100);use(p,'sink','e');assert next(b for b in save(p)['bowls'] if b['id']==bid)['foodCost']==0
-    use(p,'rack','e');assert save(p)['kitchen']['locations'][bid]=='rack'
+    use(p,'sink');tick(p,2100);use(p,'sink','Space');assert next(b for b in save(p)['bowls'] if b['id']==bid)['foodCost']==0
+    use(p,'rack','Space');assert save(p)['kitchen']['locations'][bid]=='rack'
     print('Recovered, washed, and returned',bid,flush=True)
     return receipt
 with sync_playwright() as w:
@@ -82,46 +82,52 @@ with sync_playwright() as w:
         errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
         p.clock.install(time=datetime(2026,12,17,7,0,tzinfo=timezone.utc))
         p.goto(BASE,wait_until='networkidle');action(p,'new');action(p,'start');tick(p,6200)
-        p.screenshot(path=OUT/'v002-service-desktop.png',full_page=True)
+        p.screenshot(path=OUT/'v003-service-desktop.png',full_page=True)
         assert p.locator('[data-action="pot"]').count()==0
         # Directional keys and pause behavior, then use the WASD path.
         x,y=pos(p);p.keyboard.down('ArrowRight');tick(p,250);p.keyboard.up('ArrowRight');tick(p,100);assert pos(p)[0]>x+15
         press(p,'Escape');assert p.get_by_role('dialog').count()==1
         x,y=pos(p);p.keyboard.down('ArrowLeft');tick(p,400);p.keyboard.up('ArrowLeft');assert pos(p)==(x,y) or pos(p)==[x,y]
         press(p,'Escape');assert p.get_by_role('dialog').count()==0
+        go(p,'rack');press(p,'e');assert save(p)['kitchen']['held']['kind']=='bowl'
+        press(p,'Space');assert save(p)['kitchen']['held'] is None
         seen=set()
         for _ in range(6):
             r=serve_first(p);seen.add(r['recipeId'])
             if seen=={'shoyu','shio'}:break
         assert seen=={'shoyu','shio'},seen
         # Carry an actual object, then reload and restore the exact map ownership.
-        use(p,'rack','e');use(p,'prep1','e');use(p,'noodle_thin','e');before=save(p)
+        use(p,'rack','Space');use(p,'prep1','Space');use(p,'noodle_thin','Space');before=save(p)
         p.reload(wait_until='networkidle');action(p,'continue')
         assert p.get_by_role('dialog').count()==1
         after=save(p);assert after['kitchen']==before['kitchen'];action(p,'resume')
-        p.screenshot(path=OUT/'v002-carry-desktop.png',full_page=True)
-        # Closing runs normally even after player has a carried object.
-        tick(p,210000);final=save(p)
-        assert final['phase']=='results' and final['ledger']['settlementApplied']
-        assert final['kitchen']['held'] is None
-        l=final['ledger'];assert final['cash']==l['openingCash']+l['sales']+l['tips']-l['stockPurchases']-l['upgradePurchases']-l['paidOperatingCost']
-        p.screenshot(path=OUT/'v002-results-desktop.png',full_page=True)
-        action(p,'advance');assert save(p)['day']==2
-        assert not errors,errors
-        print('PASS desktop: keyboard, both menus, carry, wash, pause, reload, settlement, day 2',flush=True)
+        p.screenshot(path=OUT/'v003-carry-desktop.png',full_page=True)
+        if os.getenv('RAMEN_INTERACTION_ONLY')!='1':
+            # Closing runs normally even after player has a carried object.
+            tick(p,210000);final=save(p)
+            assert final['phase']=='results' and final['ledger']['settlementApplied']
+            assert final['kitchen']['held'] is None
+            l=final['ledger'];assert final['cash']==l['openingCash']+l['sales']+l['tips']-l['stockPurchases']-l['upgradePurchases']-l['paidOperatingCost']
+            p.screenshot(path=OUT/'v003-results-desktop.png',full_page=True)
+            action(p,'advance');assert save(p)['day']==2
+            assert not errors,errors
+            print('PASS desktop: keyboard, both menus, carry, wash, pause, reload, settlement, day 2',flush=True)
+        else:
+            assert not errors,errors
+            print('PASS desktop: one interaction key, both menus, carry, wash, pause, reload, E alias',flush=True)
         browser.close()
     for width,height in [(360,640),(390,844),(430,932)]:
         browser=launch();m=browser.new_page(viewport={'width':width,'height':height},is_mobile=True,has_touch=True,device_scale_factor=1)
         errors=[];m.on('pageerror',lambda e:errors.append(str(e)));m.on('dialog',lambda d:d.accept())
         m.clock.install();m.goto(BASE,wait_until='networkidle');m.locator('[data-action=new]').tap();m.locator('[data-action=start]').tap();tick(m,6200)
         assert m.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        assert m.locator('.touch-controls').is_visible();m.screenshot(path=OUT/f'v002-mobile-{width}.png',full_page=True)
+        assert m.locator('.touch-controls').is_visible();assert m.locator('[data-action=touch-carry]').count()==0;m.screenshot(path=OUT/f'v003-mobile-{width}.png',full_page=True)
         if width==390:
             # Playwright touch via CDP: hold the genuine virtual control, then tap Carry.
             cdp=m.context.new_cdp_session(m);btn=m.locator('[data-dir="ArrowDown"]');r=btn.bounding_box();x=r['x']+r['width']/2;y=r['y']+r['height']/2
             old=pos(m);cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]});tick(m,220);cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});tick(m,120)
             assert pos(m)[1]>old[1]+10,(old,pos(m))
-            assert near(m)=='rack',near(m);m.locator('[data-action=touch-carry]').tap();assert save(m)['kitchen']['held']['kind']=='bowl'
+            assert near(m)=='rack',near(m);m.locator('[data-action=touch-use]').tap();assert save(m)['kitchen']['held']['kind']=='bowl'
         assert not errors,errors
         print('PASS mobile viewport',width,height,flush=True);browser.close()
     print('ALL BROWSER SMOKE TESTS PASSED',flush=True)

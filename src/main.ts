@@ -11,7 +11,7 @@ import { MAP_WIDTH,MAP_HEIGHT,directionKeys } from './engine/kitchenLayout'
 import { ensureKitchen,resetKitchen,moveKitchen,spatialAction,heldBowl,nearest,interactionHint } from './engine/kitchen'
 import { playSound } from './render/audio'
 import { esc,gold,timeLabel,seconds } from './ui/format'
-const VERSION='0.0.2'
+const VERSION='0.0.3'
 const app=document.querySelector<HTMLDivElement>('#app')!
 let loaded:ReturnType<typeof loadGame>
 const store:Pick<Storage,'getItem'|'setItem'|'removeItem'>={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)}
@@ -33,7 +33,7 @@ let lastSignature='',lastCue=new Map<string,boolean>()
 preloadAssets([...p1Ingredients.map(i=>i.id),...p1Recipes.map(r=>r.id),...seed.guests.filter(g=>g.unlockDay===1).map(g=>g.id),'chef'])
 const img=(id:string,cls='sprite',alt='')=>`<img class="${cls}" src="${esc(assetUrl(id))}" alt="${esc(alt)}" draggable="false">`
 const button=(action:string,label:string,options:{id?:string;extra?:string;cls?:string;disabled?:boolean;title?:string}={})=>`<button type="button" class="${esc(options.cls??'button')}" data-action="${action}" ${options.id?`data-id="${esc(options.id)}"`:''} ${options.extra?`data-extra="${esc(options.extra)}"`:''} ${options.disabled?'disabled':''} ${options.title?`title="${esc(options.title)}"`:''}>${label}</button>`
-const scene=()=>`<canvas class="shop-scene" id="shop-scene" width="${MAP_WIDTH}" height="${MAP_HEIGHT}" aria-label="라멘 매장. WASD 또는 방향키 이동, E 물건 집기 및 내려놓기, 스페이스 조리 및 서빙."></canvas>`
+const scene=()=>`<canvas class="shop-scene" id="shop-scene" width="${MAP_WIDTH}" height="${MAP_HEIGHT}" aria-label="라멘 매장. WASD 또는 방향키 이동, 스페이스로 집기, 놓기, 조리 및 서빙."></canvas>`
 function setNotice(message:string,kind='neutral'){notice=message;noticeKind=kind;noticeUntil=performance.now()+4500}
 function persist(){saveError=!saveGame(store,state,settings);if(!saveError)hasSave=true;lastSave=performance.now()}
 function dispatch(a:Action){
@@ -79,7 +79,7 @@ function orderCard(seat:GameState['seats'][number],i:number){
  return `<div class="order-card ticket" data-order-id="${esc(o.id)}"><div class="order-head"><span class="order-num">${i+1}번</span><span class="guest-name">${esc(customer?.placeholderNameKo??'손님')}</span><span class="patience-time" data-patience="${o.id}">${Math.ceil(remaining/1000)}초</span></div><div class="order-body">${img(e.recipeId,'order-ramen')}<div><strong>${esc(recipeName(e.recipeId))}</strong><small>${esc(ingredientName(e.noodleId))} · ${esc(ingredientName(e.brothId))}</small><div class="order-toppings">${Object.entries(e.toppings).map(([id,q])=>`<span>${esc(ingredientName(id))}${q>1?' ×'+q:''}</span>`).join('')}</div></div></div><div class="patience-bar"><i data-patience-bar="${o.id}" style="width:${Math.max(0,remaining/o.initialPatienceMs*100)}%"></i></div></div>`
 }
 function bowlSummary(b:Bowl|undefined){
- if(!b){const h=state.kitchen?.held;return h?.kind==='noodle'?`${img(h.id,'carry-icon')}<div class="dish-summary"><strong>${esc(ingredientName(h.id))}</strong><small>냄비에서 SPACE로 삶기</small></div>`:'<span class="empty-plate">빈손 · E로 집기</span>'}
+ if(!b){const h=state.kitchen?.held;return h?.kind==='noodle'?`${img(h.id,'carry-icon')}<div class="dish-summary"><strong>${esc(ingredientName(h.id))}</strong><small>냄비에서 SPACE로 삶기</small></div>`:'<span class="empty-plate">빈손 · SPACE로 집기</span>'}
  return `<div class="bowl-preview"><span class="mini-dish ${b.brothId==='broth_shoyu'?'soy':b.brothId==='broth_shio'?'salt':''}">${b.noodleId?'<i class="noodle-lines"></i>':''}${Object.keys(b.toppings).map((id,i)=>img(id,'dish-topping t'+i,'')).join('')}</span></div><div class="dish-summary"><strong>${b.status==='dirty'?'사용한 그릇':b.foodCost?'조리 중인 그릇':'빈 그릇'}</strong><small>${b.noodleId?esc(ingredientName(b.noodleId)):'면 없음'} · ${b.brothId?esc(ingredientName(b.brothId)):'육수 없음'}</small><small>${Object.entries(b.toppings).map(([id,q])=>esc(ingredientName(id))+' ×'+q).join(' · ')||'토핑 없음'}</small></div>`
 }
 function potHud(p:GameState['pots'][number],i:number){
@@ -96,8 +96,8 @@ function serviceView(){
  <div id="interaction-status" class="interaction-status" aria-live="off"><div class="hud-label" id="station-name">시설 가까이 이동</div><strong id="station-hint">WASD 또는 방향키로 이동</strong></div>
  <div class="pot-monitors">${state.pots.map(potHud).join('')}</div></div>
  </section>
- <div class="keyboard-guide"><span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> 이동</span><span><kbd>E</kbd> 집기·놓기</span><span><kbd>SPACE</kbd> 조리·서빙·세척</span><span><kbd>SHIFT</kbd> 달리기</span><span><kbd>Q</kbd> 면 폐기</span><span><kbd>ESC</kbd> 일시정지</span></div>
- <div class="touch-controls"><div class="dpad"><button data-dir="ArrowUp" class="dir-up" aria-label="위로 이동">▲</button><button data-dir="ArrowLeft" class="dir-left" aria-label="왼쪽 이동">◀</button><button data-dir="ArrowDown" class="dir-down" aria-label="아래로 이동">▼</button><button data-dir="ArrowRight" class="dir-right" aria-label="오른쪽 이동">▶</button></div><div class="touch-actions"><button data-action="touch-carry">E<br><small>집기·놓기</small></button><button data-action="touch-use" class="use">SPACE<br><small>상호작용</small></button><button data-action="touch-discard" class="touch-q">Q 폐기</button></div></div>
+ <div class="keyboard-guide"><span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> 이동</span><span><kbd>SPACE</kbd> 집기·조리·서빙·세척</span><span><kbd>SHIFT</kbd> 달리기</span><span><kbd>Q</kbd> 면 폐기</span><span><kbd>ESC</kbd> 일시정지</span></div>
+ <div class="touch-controls"><div class="dpad"><button data-dir="ArrowUp" class="dir-up" aria-label="위로 이동">▲</button><button data-dir="ArrowLeft" class="dir-left" aria-label="왼쪽 이동">◀</button><button data-dir="ArrowDown" class="dir-down" aria-label="아래로 이동">▼</button><button data-dir="ArrowRight" class="dir-right" aria-label="오른쪽 이동">▶</button></div><div class="touch-actions"><button data-action="touch-use" class="use">SPACE<br><small>상호작용</small></button><button data-action="touch-discard" class="touch-q">Q 폐기</button></div></div>
  </main>`
 }
 function resultsView(){
@@ -127,7 +127,7 @@ function render(){
  lastSignature=signature();updateNotice();updateLive()
 }
 function signature(){return [state.phase,state.paused,state.selectedOrderId,state.selectedBowlId,state.orders.map(o=>o.id+o.status).join(','),state.seats.map(s=>s.orderId).join(','),state.pots.map(x=>x.status).join(','),state.bowls.map(x=>x.status).join(','),state.queue.map(x=>x.id).join(',')].join('|')}
-function interact(key:'carry'|'use'|'discard'){
+function interact(key:'use'|'discard'){
  if(titleScreen||!isTrading(state)||state.paused||settingsOpen)return
  const r=spatialAction(state,key)
  if(r.result.ok){state=r.state;persist()}
@@ -173,7 +173,6 @@ app.addEventListener('click',event=>{
  case 'pause':clearControls();settingsOpen=true;dispatch({type:'PAUSE'});break
  case 'resume':settingsOpen=false;acc=0;lastFrame=performance.now();dispatch({type:'RESUME'});break
  case 'title':settingsOpen=false;if(isTrading(state)&&!state.paused)state=transition(state,{type:'PAUSE'}).state;persist();titleScreen=true;render();break
- case 'touch-carry':interact('carry');break
  case 'touch-use':interact('use');break
  case 'touch-discard':interact('discard');break
  }
@@ -190,7 +189,7 @@ window.addEventListener('keydown',e=>{
  if(e.code in directionKeys||['Space','KeyE','KeyQ','ShiftLeft','ShiftRight'].includes(e.code)){
   e.preventDefault()
   if(directionKeys[e.code]||e.code.startsWith('Shift'))pressed.add(e.code)
-  else if(!e.repeat)interact(e.code==='KeyE'?'carry':e.code==='KeyQ'?'discard':'use')
+  else if(!e.repeat)interact(e.code==='KeyQ'?'discard':'use')
  }
 })
 window.addEventListener('keyup',e=>{pressed.delete(e.code);if(!titleScreen&&isTrading(state)&&(e.code in directionKeys||['Space','KeyE','KeyQ'].includes(e.code)))e.preventDefault()})
