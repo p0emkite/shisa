@@ -1,0 +1,709 @@
+{
+  "schemaVersion": 1,
+  "specVersion": "1.0.0",
+  "status": "prototype_seed_values_not_final_balance",
+  "assetPolicy": {
+    "defaultSkin": "original_placeholder",
+    "authorizedAssetPackOptional": true,
+    "conceptReferencesAreNotAssetInstructions": true
+  },
+  "currency": "G",
+  "initial": {
+    "cash": 600,
+    "day": 1,
+    "pots": 2,
+    "seats": 4,
+    "cleanBowls": 4,
+    "washSlots": 1,
+    "activeRecipes": [
+      "shoyu",
+      "shio"
+    ]
+  },
+  "dayRules": {
+    "serviceSec": 180,
+    "lastOrderGraceSec": 30,
+    "firstArrivalSec": 5,
+    "fixedOperatingCost": 40,
+    "settlementOncePerDay": true,
+    "manualCancelAllowed": true,
+    "pauseWhenHidden": true,
+    "tiers": [
+      {
+        "fromDay": 1,
+        "arrivalIntervalSec": [
+          15,
+          20
+        ],
+        "patienceMultiplier": 1.2,
+        "maxCustomModifiers": 0,
+        "salesTarget": 450
+      },
+      {
+        "fromDay": 2,
+        "arrivalIntervalSec": [
+          13,
+          18
+        ],
+        "patienceMultiplier": 1.1,
+        "maxCustomModifiers": 1,
+        "salesTarget": 550
+      },
+      {
+        "fromDay": 3,
+        "arrivalIntervalSec": [
+          12,
+          16
+        ],
+        "patienceMultiplier": 1,
+        "maxCustomModifiers": 1,
+        "salesTarget": 650
+      },
+      {
+        "fromDay": 5,
+        "arrivalIntervalSec": [
+          10,
+          15
+        ],
+        "patienceMultiplier": 1,
+        "maxCustomModifiers": 2,
+        "salesTarget": 800
+      },
+      {
+        "fromDay": 8,
+        "arrivalIntervalSec": [
+          9,
+          13
+        ],
+        "patienceMultiplier": 0.95,
+        "maxCustomModifiers": 2,
+        "salesTarget": 950
+      }
+    ]
+  },
+  "ingredients": [
+    {
+      "id": "noodle_thin",
+      "nameKo": "가는 면",
+      "category": "noodle",
+      "unitCost": 6,
+      "unlockDay": 1,
+      "initialStock": 15,
+      "purchasePack": 5
+    },
+    {
+      "id": "noodle_medium",
+      "nameKo": "중간 면",
+      "category": "noodle",
+      "unitCost": 7,
+      "unlockDay": 1,
+      "initialStock": 15,
+      "purchasePack": 5
+    },
+    {
+      "id": "noodle_thick",
+      "nameKo": "굵은 면",
+      "category": "noodle",
+      "unitCost": 8,
+      "unlockDay": 2,
+      "initialStock": 0,
+      "purchasePack": 5
+    },
+    {
+      "id": "broth_shoyu",
+      "nameKo": "쇼유 육수",
+      "category": "broth",
+      "unitCost": 10,
+      "unlockDay": 1,
+      "initialStock": 15,
+      "purchasePack": 5
+    },
+    {
+      "id": "broth_shio",
+      "nameKo": "시오 육수",
+      "category": "broth",
+      "unitCost": 9,
+      "unlockDay": 1,
+      "initialStock": 15,
+      "purchasePack": 5
+    },
+    {
+      "id": "broth_miso",
+      "nameKo": "미소 육수",
+      "category": "broth",
+      "unitCost": 12,
+      "unlockDay": 2,
+      "initialStock": 0,
+      "purchasePack": 5
+    },
+    {
+      "id": "broth_tonkotsu",
+      "nameKo": "돈코츠 육수",
+      "category": "broth",
+      "unitCost": 15,
+      "unlockDay": 3,
+      "initialStock": 0,
+      "purchasePack": 5
+    },
+    {
+      "id": "broth_jiro",
+      "nameKo": "지로계 육수",
+      "category": "broth",
+      "unitCost": 16,
+      "unlockDay": 5,
+      "initialStock": 0,
+      "purchasePack": 5
+    },
+    {
+      "id": "chashu",
+      "nameKo": "차슈",
+      "category": "topping",
+      "unitCost": 6,
+      "unlockDay": 1,
+      "initialStock": 24,
+      "purchasePack": 5
+    },
+    {
+      "id": "menma",
+      "nameKo": "멘마",
+      "category": "topping",
+      "unitCost": 3,
+      "unlockDay": 1,
+      "initialStock": 15,
+      "purchasePack": 5
+    },
+    {
+      "id": "scallion",
+      "nameKo": "파",
+      "category": "topping",
+      "unitCost": 2,
+      "unlockDay": 1,
+      "initialStock": 28,
+      "purchasePack": 5
+    },
+    {
+      "id": "egg",
+      "nameKo": "아지타마고",
+      "category": "topping",
+      "unitCost": 5,
+      "unlockDay": 1,
+      "initialStock": 15,
+      "purchasePack": 5
+    },
+    {
+      "id": "nori",
+      "nameKo": "김",
+      "category": "topping",
+      "unitCost": 3,
+      "unlockDay": 1,
+      "initialStock": 15,
+      "purchasePack": 5
+    },
+    {
+      "id": "wood_ear",
+      "nameKo": "목이버섯",
+      "category": "topping",
+      "unitCost": 3,
+      "unlockDay": 3,
+      "initialStock": 0,
+      "purchasePack": 5
+    },
+    {
+      "id": "corn",
+      "nameKo": "옥수수",
+      "category": "topping",
+      "unitCost": 3,
+      "unlockDay": 2,
+      "initialStock": 0,
+      "purchasePack": 5
+    },
+    {
+      "id": "butter",
+      "nameKo": "버터",
+      "category": "topping",
+      "unitCost": 4,
+      "unlockDay": 2,
+      "initialStock": 0,
+      "purchasePack": 5
+    },
+    {
+      "id": "sprouts",
+      "nameKo": "숙주",
+      "category": "topping",
+      "unitCost": 2,
+      "unlockDay": 2,
+      "initialStock": 0,
+      "purchasePack": 5
+    },
+    {
+      "id": "garlic",
+      "nameKo": "마늘",
+      "category": "topping",
+      "unitCost": 1,
+      "unlockDay": 5,
+      "initialStock": 0,
+      "purchasePack": 5
+    },
+    {
+      "id": "side_rice",
+      "nameKo": "공깃밥",
+      "category": "side",
+      "unitCost": 6,
+      "unlockDay": 2,
+      "initialStock": 0,
+      "purchasePack": 5
+    },
+    {
+      "id": "side_gyoza",
+      "nameKo": "교자",
+      "category": "side",
+      "unitCost": 12,
+      "unlockDay": 3,
+      "initialStock": 0,
+      "purchasePack": 5
+    },
+    {
+      "id": "side_tea",
+      "nameKo": "차",
+      "category": "side",
+      "unitCost": 4,
+      "unlockDay": 2,
+      "initialStock": 0,
+      "purchasePack": 5
+    }
+  ],
+  "recipes": [
+    {
+      "id": "shoyu",
+      "nameKo": "쇼유 라멘",
+      "unlockDay": 1,
+      "noodleId": "noodle_medium",
+      "brothId": "broth_shoyu",
+      "toppings": {
+        "chashu": 1,
+        "menma": 1,
+        "scallion": 1
+      },
+      "basePrice": 65,
+      "enabledInitially": true,
+      "estimatedFoodCost": 28
+    },
+    {
+      "id": "shio",
+      "nameKo": "시오 라멘",
+      "unlockDay": 1,
+      "noodleId": "noodle_thin",
+      "brothId": "broth_shio",
+      "toppings": {
+        "chashu": 1,
+        "egg": 1,
+        "nori": 1,
+        "scallion": 1
+      },
+      "basePrice": 70,
+      "enabledInitially": true,
+      "estimatedFoodCost": 31
+    },
+    {
+      "id": "miso",
+      "nameKo": "미소 라멘",
+      "unlockDay": 2,
+      "noodleId": "noodle_thick",
+      "brothId": "broth_miso",
+      "toppings": {
+        "corn": 1,
+        "butter": 1,
+        "sprouts": 1,
+        "scallion": 1
+      },
+      "basePrice": 75,
+      "enabledInitially": false,
+      "estimatedFoodCost": 31
+    },
+    {
+      "id": "tonkotsu",
+      "nameKo": "돈코츠 라멘",
+      "unlockDay": 3,
+      "noodleId": "noodle_thin",
+      "brothId": "broth_tonkotsu",
+      "toppings": {
+        "chashu": 1,
+        "wood_ear": 1,
+        "scallion": 1
+      },
+      "basePrice": 85,
+      "enabledInitially": false,
+      "estimatedFoodCost": 32
+    },
+    {
+      "id": "jiro",
+      "nameKo": "지로계 라멘",
+      "unlockDay": 5,
+      "noodleId": "noodle_thick",
+      "brothId": "broth_jiro",
+      "toppings": {
+        "chashu": 2,
+        "sprouts": 2,
+        "garlic": 1
+      },
+      "basePrice": 95,
+      "enabledInitially": false,
+      "estimatedFoodCost": 41
+    }
+  ],
+  "sides": [
+    {
+      "ingredientId": "side_rice",
+      "price": 15
+    },
+    {
+      "ingredientId": "side_gyoza",
+      "price": 30
+    },
+    {
+      "ingredientId": "side_tea",
+      "price": 12
+    }
+  ],
+  "noodleTimingMs": {
+    "noodle_thin": 4500,
+    "noodle_medium": 6000,
+    "noodle_thick": 8000
+  },
+  "firmnessMultipliers": {
+    "firm": 0.8,
+    "normal": 1,
+    "soft": 1.25
+  },
+  "timing": {
+    "perfectWindowMs": 700,
+    "day1PerfectWindowMs": 1000,
+    "penaltyPer100msOutsideWindow": 1.5,
+    "maxTimingPenalty": 40,
+    "washDurationSec": 2,
+    "seatReleaseSec": 2,
+    "maxToppingQuantity": 4
+  },
+  "quality": {
+    "missingToppingPenaltyPerUnit": 12,
+    "excessToppingPenaltyPerUnit": 8,
+    "bands": [
+      {
+        "minimum": 95,
+        "paymentMultiplier": 1,
+        "label": "perfect"
+      },
+      {
+        "minimum": 90,
+        "paymentMultiplier": 1,
+        "label": "great"
+      },
+      {
+        "minimum": 75,
+        "paymentMultiplier": 0.9,
+        "label": "good"
+      },
+      {
+        "minimum": 60,
+        "paymentMultiplier": 0.7,
+        "label": "pass"
+      }
+    ],
+    "minAcceptScore": 60,
+    "tipMinScore": 95,
+    "tipMinPatienceFraction": 0.5,
+    "tipFraction": 0.1,
+    "wrongNoodleOrBrothHardReject": true,
+    "wrongSideHardReject": true,
+    "customExtraPriceMultiplier": 2
+  },
+  "guests": [
+    {
+      "id": "guest_shy",
+      "placeholderNameKo": "수줍은 손님",
+      "conceptReference": "치이카와에 착안한 주문 성향",
+      "patienceSec": 95,
+      "recipeWeights": {
+        "shoyu": 4,
+        "shio": 3
+      },
+      "customOrderProbability": 0.1,
+      "sideOrderProbability": 0.05,
+      "unlockDay": 1
+    },
+    {
+      "id": "guest_friendly",
+      "placeholderNameKo": "다정한 손님",
+      "conceptReference": "하치와레에 착안한 주문 성향",
+      "patienceSec": 100,
+      "recipeWeights": {
+        "shoyu": 2,
+        "shio": 2,
+        "miso": 2,
+        "tonkotsu": 2,
+        "jiro": 1
+      },
+      "customOrderProbability": 0.2,
+      "sideOrderProbability": 0.1,
+      "unlockDay": 1
+    },
+    {
+      "id": "guest_hungry",
+      "placeholderNameKo": "왕성한 손님",
+      "conceptReference": "우사기에 착안한 주문 성향",
+      "patienceSec": 75,
+      "recipeWeights": {
+        "shoyu": 1,
+        "shio": 1,
+        "miso": 2,
+        "tonkotsu": 2,
+        "jiro": 5
+      },
+      "customOrderProbability": 0.65,
+      "sideOrderProbability": 0.35,
+      "unlockDay": 1
+    },
+    {
+      "id": "guest_regular",
+      "placeholderNameKo": "느긋한 단골",
+      "conceptReference": "쿠리만쥬에 착안한 주문 성향",
+      "patienceSec": 105,
+      "recipeWeights": {
+        "shoyu": 3,
+        "shio": 2,
+        "miso": 1,
+        "tonkotsu": 2
+      },
+      "customOrderProbability": 0.15,
+      "sideOrderProbability": 0.55,
+      "unlockDay": 1
+    },
+    {
+      "id": "guest_picky",
+      "placeholderNameKo": "까다로운 손님",
+      "conceptReference": "모몽가에 착안한 주문 성향",
+      "patienceSec": 65,
+      "recipeWeights": {
+        "shio": 3,
+        "miso": 2,
+        "tonkotsu": 2,
+        "jiro": 2
+      },
+      "customOrderProbability": 0.75,
+      "sideOrderProbability": 0.2,
+      "unlockDay": 2
+    },
+    {
+      "id": "guest_veteran",
+      "placeholderNameKo": "노련한 손님",
+      "conceptReference": "랏코에 착안한 주문 성향",
+      "patienceSec": 100,
+      "recipeWeights": {
+        "shoyu": 2,
+        "miso": 2,
+        "tonkotsu": 4,
+        "jiro": 2
+      },
+      "customOrderProbability": 0.2,
+      "sideOrderProbability": 0.4,
+      "unlockDay": 2
+    },
+    {
+      "id": "guest_quiet",
+      "placeholderNameKo": "조용한 손님",
+      "conceptReference": "후루혼야에 착안한 주문 성향",
+      "patienceSec": 110,
+      "recipeWeights": {
+        "shio": 4,
+        "shoyu": 3,
+        "miso": 1
+      },
+      "customOrderProbability": 0.1,
+      "sideOrderProbability": 0.15,
+      "unlockDay": 1
+    },
+    {
+      "id": "guest_traveler",
+      "placeholderNameKo": "여행자",
+      "conceptReference": "오리지널 임시 손님",
+      "patienceSec": 85,
+      "recipeWeights": {
+        "shoyu": 1,
+        "shio": 1,
+        "miso": 1,
+        "tonkotsu": 1,
+        "jiro": 1
+      },
+      "customOrderProbability": 0.2,
+      "sideOrderProbability": 0.15,
+      "unlockDay": 1
+    }
+  ],
+  "customModifiers": [
+    {
+      "id": "firm",
+      "kind": "firmness",
+      "value": "firm"
+    },
+    {
+      "id": "soft",
+      "kind": "firmness",
+      "value": "soft"
+    },
+    {
+      "id": "extra_chashu",
+      "kind": "toppingDelta",
+      "ingredientId": "chashu",
+      "delta": 1
+    },
+    {
+      "id": "extra_scallion",
+      "kind": "toppingDelta",
+      "ingredientId": "scallion",
+      "delta": 1
+    },
+    {
+      "id": "no_scallion",
+      "kind": "toppingDelta",
+      "ingredientId": "scallion",
+      "delta": -1
+    },
+    {
+      "id": "no_garlic",
+      "kind": "toppingDelta",
+      "ingredientId": "garlic",
+      "delta": -1
+    },
+    {
+      "id": "extra_garlic",
+      "kind": "toppingDelta",
+      "ingredientId": "garlic",
+      "delta": 1
+    },
+    {
+      "id": "extra_sprouts",
+      "kind": "toppingDelta",
+      "ingredientId": "sprouts",
+      "delta": 1
+    },
+    {
+      "id": "no_nori",
+      "kind": "toppingDelta",
+      "ingredientId": "nori",
+      "delta": -1
+    }
+  ],
+  "upgrades": [
+    {
+      "id": "pot_3",
+      "nameKo": "세 번째 면 냄비",
+      "cost": 240,
+      "unlockDay": 2,
+      "requires": [],
+      "effect": {
+        "set": {
+          "pots": 3
+        }
+      }
+    },
+    {
+      "id": "bowl_6",
+      "nameKo": "그릇 추가",
+      "cost": 150,
+      "unlockDay": 2,
+      "requires": [],
+      "effect": {
+        "set": {
+          "totalBowls": 6
+        }
+      }
+    },
+    {
+      "id": "seat_6",
+      "nameKo": "좌석 확장",
+      "cost": 350,
+      "unlockDay": 3,
+      "requires": [],
+      "effect": {
+        "set": {
+          "seats": 6
+        }
+      }
+    },
+    {
+      "id": "wash_fast",
+      "nameKo": "고속 세척대",
+      "cost": 220,
+      "unlockDay": 3,
+      "requires": [],
+      "effect": {
+        "set": {
+          "washDurationSec": 1
+        }
+      }
+    },
+    {
+      "id": "pot_4",
+      "nameKo": "네 번째 면 냄비",
+      "cost": 400,
+      "unlockDay": 5,
+      "requires": [
+        "pot_3"
+      ],
+      "effect": {
+        "set": {
+          "pots": 4
+        }
+      }
+    },
+    {
+      "id": "wash_2",
+      "nameKo": "세척대 증설",
+      "cost": 300,
+      "unlockDay": 5,
+      "requires": [
+        "wash_fast"
+      ],
+      "effect": {
+        "set": {
+          "washSlots": 2
+        }
+      }
+    },
+    {
+      "id": "seat_8",
+      "nameKo": "홀 확장",
+      "cost": 600,
+      "unlockDay": 8,
+      "requires": [
+        "seat_6"
+      ],
+      "effect": {
+        "set": {
+          "seats": 8
+        }
+      }
+    }
+  ],
+  "emergency": {
+    "enabled": true,
+    "triggerCashBelow": 65,
+    "oncePerDay": true,
+    "minimumServiceKit": {
+      "noodle_medium": 3,
+      "broth_shoyu": 3,
+      "chashu": 3,
+      "menma": 3,
+      "scallion": 3
+    },
+    "replenishToMinimum": true,
+    "sellable": false,
+    "triggerIfAnyBelowMinimum": true,
+    "allowShoyuOnlyMenu": true
+  },
+  "placeholderAssets": {
+    "profilePrefix": "guest_",
+    "spritePack": "original",
+    "recipeIconsFrom": "original_pixel_art"
+  }
+}
