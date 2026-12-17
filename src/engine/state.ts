@@ -1,4 +1,5 @@
 import { seed, p1RecipeIds } from '../data/seed'
+import type { KitchenState } from './kitchenLayout'
 export type Phase='prep'|'service'|'closing'|'results'
 export type Firmness='normal'|'firm'|'soft'
 export interface ExpectedRecipe { recipeId:string; noodleId:string;brothId:string;firmness:Firmness;toppings:Record<string,number>;sideId:string|null;orderPrice:number;customModifierIds:string[] }
@@ -14,7 +15,7 @@ export interface GameState {
  schemaVersion:1;phase:Phase;day:number;cash:number;inventory:Record<string,number>;activeRecipeIds:string[];purchasedUpgradeIds:string[];
  orders:Order[];pots:Pot[];bowls:Bowl[];seats:Seat[];queue:QueueGuest[];ledger:Ledger;receipts:Receipt[];history:DayResult[];
  simTimeMs:number;nextArrivalAtMs:number|null;closingDeadlineMs:number|null;rngState:number;nextEntityId:number;emergencyKitGrantedDay:number|null;
- selectedOrderId:string|null;selectedBowlId:string|null;paused:boolean
+ selectedOrderId:string|null;selectedBowlId:string|null;paused:boolean;kitchen?:KitchenState
 }
 export const ledger=(cash:number):Ledger=>({openingCash:cash,sales:0,tips:0,foodUsedCost:0,discardedFoodCost:0,stockPurchases:0,upgradePurchases:0,paidOperatingCost:0,successfulOrders:0,perfectOrders:0,rejectedAttempts:0,expiredOrders:0,canceledOrders:0,qualitySum:0,servedWaitMsSum:0,settlementApplied:false,turnedAway:0})
 export const emptyPot=(id:string):Pot=>({id,status:'idle',noodleId:null,startedAtMs:null,displayTargetMs:null})

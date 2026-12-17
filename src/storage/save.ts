@@ -1,4 +1,5 @@
 import { isTrading, type GameState } from '../engine/state'
+import { validKitchen } from '../engine/kitchen'
 import { p1RecipeIds, seed } from '../data/seed'
 export const SAVE_KEY='ramen-works.save.v1'
 export const BACKUP_KEY=SAVE_KEY+'.backup'
@@ -21,7 +22,7 @@ export function validState(x:unknown):x is GameState {
  if(s.pots.some(p=>!p||!['idle','boiling'].includes(p.status)||typeof p.id!=='string'||(p.status==='boiling'&&(!p.noodleId||!integer(p.startedAtMs)||!integer(p.displayTargetMs)))))return false
  if(s.orders.some(o=>!o||typeof o.id!=='string'||!o.expected||!p1RecipeIds.includes(o.expected.recipeId)||!o.expected.toppings||!integer(o.deadlineMs)||!['waiting','served','expired','canceled'].includes(o.status)))return false
  if(s.queue.some(g=>!g||typeof g.id!=='string'||!g.expected||!p1RecipeIds.includes(g.expected.recipeId)||!integer(g.ticketReadyAtMs)))return false
- return true
+ return validKitchen(s)
 }
 function parse(s:string|null):SaveEnvelope|null{if(!s)return null;try{const x=JSON.parse(s);if(x.version!==1||!validState(x.state))return null;return {...x,settings:{sound:x.settings?.sound!==false,reduceMotion:x.settings?.reduceMotion===true}}}catch{return null}}
 export function saveGame(store:Store,state:GameState,settings:Settings):boolean{

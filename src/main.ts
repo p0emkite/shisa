@@ -6,10 +6,12 @@ import { cashBalance,operatingProfit } from './engine/economy'
 import { timingWindow } from './engine/quality'
 import { loadGame,saveGame,clearSave,defaultSettings,type Settings } from './storage/save'
 import { assetUrl,preloadAssets } from './render/assets'
-import { drawScene,seatX } from './render/pixelScene'
+import { drawKitchen } from './render/kitchenScene'
+import { MAP_WIDTH,MAP_HEIGHT,directionKeys } from './engine/kitchenLayout'
+import { ensureKitchen,resetKitchen,moveKitchen,spatialAction,heldBowl,nearest,interactionHint } from './engine/kitchen'
 import { playSound } from './render/audio'
 import { esc,gold,timeLabel,seconds } from './ui/format'
-const VERSION='0.0.1'
+const VERSION='0.0.2'
 const app=document.querySelector<HTMLDivElement>('#app')!
 let loaded:ReturnType<typeof loadGame>
 const store:Pick<Storage,'getItem'|'setItem'|'removeItem'>={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)}
@@ -18,7 +20,11 @@ let state:GameState=loaded.envelope?.state??initialState()
 let settings:Settings=loaded.envelope?.settings??defaultSettings
 let hasSave=!!loaded.envelope
 let titleScreen=true,settingsOpen=false
-let selectedNoodle=p1Ingredients.find(i=>i.category==='noodle'&&i.id==='noodle_medium')?.id??p1Ingredients[0].id
+const pressed=new Set<string>()
+const touchDirections=new Map<number,string>()
+let moving=false
+if(isTrading(state))ensureKitchen(state)
+const previewState=initialState(1);ensureKitchen(previewState)
 let notice=loaded.recovered?'백업 저장본을 복구했어요.':loaded.corrupt?'저장 파일을 읽지 못했어요. 새 게임으로 시작할 수 있어요.':''
 let noticeKind='neutral',noticeUntil=0,saveError=false
 let lastSave=performance.now(),lastFrame=performance.now(),acc=0
@@ -27,16 +33,14 @@ let lastSignature='',lastCue=new Map<string,boolean>()
 preloadAssets([...p1Ingredients.map(i=>i.id),...p1Recipes.map(r=>r.id),...seed.guests.filter(g=>g.unlockDay===1).map(g=>g.id),'chef'])
 const img=(id:string,cls='sprite',alt='')=>`<img class="${cls}" src="${esc(assetUrl(id))}" alt="${esc(alt)}" draggable="false">`
 const button=(action:string,label:string,options:{id?:string;extra?:string;cls?:string;disabled?:boolean;title?:string}={})=>`<button type="button" class="${esc(options.cls??'button')}" data-action="${action}" ${options.id?`data-id="${esc(options.id)}"`:''} ${options.extra?`data-extra="${esc(options.extra)}"`:''} ${options.disabled?'disabled':''} ${options.title?`title="${esc(options.title)}"`:''}>${label}</button>`
-const selectedOrder=()=>orderFor(state,state.selectedOrderId)
-const selectedBowl=()=>bowlFor(state,state.selectedBowlId)
-const scene=()=>`<canvas class="shop-scene" id="shop-scene" width="480" height="270" aria-label="라멘 매장. 위쪽 대기 공간, 오른쪽 식권 자판기와 출입문, 아래쪽 바테이블과 주방."></canvas>`
-const word=(b:Bowl)=>({clean:'빈 그릇',assembling:'조리 중',served:'식사 중',dirty:'세척 필요',washing:'세척 중'}[b.status])
+const scene=()=>`<canvas class="shop-scene" id="shop-scene" width="${MAP_WIDTH}" height="${MAP_HEIGHT}" aria-label="라멘 매장. WASD 또는 방향키 이동, E 물건 집기 및 내려놓기, 스페이스 조리 및 서빙."></canvas>`
 function setNotice(message:string,kind='neutral'){notice=message;noticeKind=kind;noticeUntil=performance.now()+4500}
 function persist(){saveError=!saveGame(store,state,settings);if(!saveError)hasSave=true;lastSave=performance.now()}
 function dispatch(a:Action){
  const r=transition(state,a)
  if(!r.result.ok){if(r.result.message)setNotice(r.result.message,'bad');playSound('fail',settings.sound);render();return false}
  state=r.state
+ if(a.type==='START_DAY'||a.type==='ADVANCE_DAY'){resetKitchen(state);pressed.clear();touchDirections.clear()}
  if(r.result.message)setNotice(r.result.message,r.result.quality?(r.result.quality.accepted?'good':'bad'):'neutral')
  if(a.type!=='SELECT_ORDER'&&a.type!=='SELECT_BOWL')playSound(r.result.quality?(r.result.quality.accepted?'success':'fail'):'tap',settings.sound)
  persist();render();return true
@@ -46,7 +50,7 @@ function titleView(){return `
  <div class="title-copy"><div class="brand-tag">RAMEN WORKS <span>v${VERSION}</span></div><h1>작은<br><em>라멘 가게</em></h1><p>정성껏 삶은 면 한 그릇.<br>오늘도 따뜻한 라멘 한 그릇을 완성해요.</p>
  <div class="title-actions">${hasSave?button('continue','이어하기 <span class="arrow">→</span>',{cls:'button primary big'}):''}${button('new','새 게임 <span class="arrow">→</span>',{cls:hasSave?'button secondary big':'button primary big'})}${button('settings','설정',{cls:'button quiet'})}</div>
  ${notice?`<p class="notice-inline">${esc(notice)}</p>`:''}
- <div class="prototype-note">수직 시제품 · 쇼유 / 시오 · 로컬 저장</div></div>
+ <div class="prototype-note">이동형 조리 시제품 · 쇼유 / 시오 · 로컬 저장</div></div>
  <div class="title-art"><div class="shop-sign"><span>拉麵</span><small>RAMEN</small></div>${scene()}<div class="title-menu">${p1Recipes.map(r=>`<div>${img(r.id,'ramen-title')}<span>${esc(r.nameKo)} <b>${gold(r.basePrice)}</b></span></div>`).join('')}</div></div>
  </section></main>`}
 function header(){
@@ -71,40 +75,30 @@ function orderCard(seat:GameState['seats'][number],i:number){
  const o=state.orders.find(o=>o.id===seat.orderId),customer=o?guests.get(o.guestId):null
  if(!o)return `<div class="order-card empty"><div class="order-num">${i+1}번 자리</div><span class="empty-text">빈 자리</span></div>`
  if(o.status!=='waiting')return `<div class="order-card finishing"><div class="order-num">${i+1}번 자리</div><div class="finished-guest">${img(o.guestId,'guest-icon')}<span>${o.status==='served'?'식사 중':'퇴장 중'}</span></div></div>`
- const expected=o.expected,sel=state.selectedOrderId===o.id
- const remaining=o.deadlineMs-state.simTimeMs
- return `<button type="button" data-action="order" data-id="${o.id}" class="order-card ${sel?'selected':''}" aria-pressed="${sel}"><div class="order-head"><span class="order-num">${i+1}번</span><span class="guest-name">${esc(customer?.placeholderNameKo??'손님')}</span><span class="patience-time" data-patience="${o.id}">${Math.ceil(remaining/1000)}초</span></div><div class="order-body">${img(expected.recipeId,'order-ramen')}<div><strong>${esc(recipeName(expected.recipeId))}</strong><small>${esc(ingredientName(expected.noodleId))} · ${esc(ingredientName(expected.brothId))}</small><div class="order-toppings">${Object.entries(expected.toppings).map(([id,q])=>`<span>${esc(ingredientName(id))}${q>1?' ×'+q:''}</span>`).join('')}</div></div></div><div class="patience-bar"><i data-patience-bar="${o.id}" style="width:${Math.max(0,remaining/o.initialPatienceMs*100)}%"></i></div></button>`
-}
-function potView(p:GameState['pots'][number],i:number){
- const boiling=p.status==='boiling',elapsed=state.simTimeMs-(p.startedAtMs??state.simTimeMs),target=p.displayTargetMs??1
- return `<div class="pot-card ${boiling?'boiling':''}"><button type="button" class="pot-main" data-action="pot" data-id="${p.id}"><div class="pot-symbol"><span class="pot-lid"></span><span class="pot-body"></span><span class="pot-handle"></span>${boiling?'<i class="steam">♨</i>':''}</div><div class="pot-text"><b>냄비 ${i+1}</b><span data-pot-label="${p.id}">${boiling?esc(ingredientName(p.noodleId))+' · '+seconds(elapsed):'누르면 삶기 시작'}</span></div></button>
- ${boiling?`<div class="pot-timing"><div class="timing-track"><span class="target-zone" style="left:${Math.max(0,(target-timingWindow(state.day))/(target*1.65)*100)}%;width:${2*timingWindow(state.day)/(target*1.65)*100}%"></span><i data-pot-bar="${p.id}"></i></div><div class="pot-caption" data-pot-status="${p.id}">삶는 중 · ${seconds(target)} 목표</div>${button('discard-pot','버리기',{id:p.id,cls:'mini-button'})}</div>`:''}</div>`
-}
-function bowlView(b:Bowl,i:number){
- const selected=state.selectedBowlId===b.id
- const enabled=b.status==='clean'||b.status==='assembling'||b.status==='dirty'
- return `<button type="button" class="bowl-slot ${b.status} ${selected?'selected':''}" data-action="${b.status==='dirty'?'wash':'bowl'}" data-id="${b.id}" ${enabled?'':'disabled'} aria-label="${i+1}번 그릇 ${word(b)}"><span class="bowl-symbol ${b.brothId?'has-broth':''}"><i></i></span><b>${i+1}</b><small ${b.status==='washing'?`data-wash="${b.id}"`:''}>${b.status==='dirty'?'세척하기':word(b)}</small></button>`
-}
-function ingredientButton(id:string,kind:'broth'|'topping'){
- const sel=selectedBowl(),disabled=!sel||sel.status!=='assembling'||!stockCount(id)||(kind==='broth'&&!!sel.brothId)||(kind==='topping'&&(sel.toppings[id]??0)>=seed.timing.maxToppingQuantity)
- return `<button type="button" data-action="${kind}" data-id="${id}" class="ingredient-btn" ${disabled?'disabled':''}>${img(id,'ingredient-icon')}<span>${esc(ingredientName(id))}</span><small>${stockCount(id)}</small></button>`
+ const e=o.expected,remaining=o.deadlineMs-state.simTimeMs
+ return `<div class="order-card ticket" data-order-id="${esc(o.id)}"><div class="order-head"><span class="order-num">${i+1}번</span><span class="guest-name">${esc(customer?.placeholderNameKo??'손님')}</span><span class="patience-time" data-patience="${o.id}">${Math.ceil(remaining/1000)}초</span></div><div class="order-body">${img(e.recipeId,'order-ramen')}<div><strong>${esc(recipeName(e.recipeId))}</strong><small>${esc(ingredientName(e.noodleId))} · ${esc(ingredientName(e.brothId))}</small><div class="order-toppings">${Object.entries(e.toppings).map(([id,q])=>`<span>${esc(ingredientName(id))}${q>1?' ×'+q:''}</span>`).join('')}</div></div></div><div class="patience-bar"><i data-patience-bar="${o.id}" style="width:${Math.max(0,remaining/o.initialPatienceMs*100)}%"></i></div></div>`
 }
 function bowlSummary(b:Bowl|undefined){
- if(!b)return '<span class="empty-plate">빈 그릇을 선택해 주세요.</span>'
- return `<div class="bowl-preview"><span class="mini-dish ${b.brothId==='broth_shoyu'?'soy':b.brothId==='broth_shio'?'salt':''}">${b.noodleId?'<i class="noodle-lines"></i>':''}${Object.entries(b.toppings).map(([id,q],i)=>img(id,'dish-topping t'+i,'')+(q>1?`<sup>×${q}</sup>`:'')).join('')}</span></div><div class="dish-summary"><strong>${b.id.replace('bowl','')}번 그릇</strong><small>${b.noodleId?esc(ingredientName(b.noodleId))+' ('+seconds(b.actualBoilMs??0)+')':'면 없음'} · ${b.brothId?esc(ingredientName(b.brothId)):'육수 없음'}</small><small>${Object.entries(b.toppings).map(([id,q])=>esc(ingredientName(id))+' ×'+q).join(' · ')||'토핑 없음'}</small></div>`
+ if(!b){const h=state.kitchen?.held;return h?.kind==='noodle'?`${img(h.id,'carry-icon')}<div class="dish-summary"><strong>${esc(ingredientName(h.id))}</strong><small>냄비에서 SPACE로 삶기</small></div>`:'<span class="empty-plate">빈손 · E로 집기</span>'}
+ return `<div class="bowl-preview"><span class="mini-dish ${b.brothId==='broth_shoyu'?'soy':b.brothId==='broth_shio'?'salt':''}">${b.noodleId?'<i class="noodle-lines"></i>':''}${Object.keys(b.toppings).map((id,i)=>img(id,'dish-topping t'+i,'')).join('')}</span></div><div class="dish-summary"><strong>${b.status==='dirty'?'사용한 그릇':b.foodCost?'조리 중인 그릇':'빈 그릇'}</strong><small>${b.noodleId?esc(ingredientName(b.noodleId)):'면 없음'} · ${b.brothId?esc(ingredientName(b.brothId)):'육수 없음'}</small><small>${Object.entries(b.toppings).map(([id,q])=>esc(ingredientName(id))+' ×'+q).join(' · ')||'토핑 없음'}</small></div>`
+}
+function potHud(p:GameState['pots'][number],i:number){
+ const boiling=p.status==='boiling',target=p.displayTargetMs??1,window=timingWindow(state.day)
+ return `<div class="pot-monitor"><div><b>냄비 ${i+1}</b><small data-pot-label="${p.id}">${boiling?esc(ingredientName(p.noodleId)):'비어 있음'}</small></div>${boiling?`<div class="timing-track"><span class="target-zone" style="left:${Math.max(0,(target-window)/(target*1.65)*100)}%;width:${2*window/(target*1.65)*100}%"></span><i data-pot-bar="${p.id}"></i></div><div class="pot-caption" data-pot-status="${p.id}">삶는 중</div>`:'<div class="pot-caption">생면 투입 대기</div>'}</div>`
 }
 function serviceView(){
- const o=selectedOrder(),b=selectedBowl()
- return `${header()}<main class="game-layout"><section class="left-column">
- <div class="shop-panel panel"><div class="section-heading"><h2>영업 중인 가게</h2><div class="hall-count"><span id="queue-count">대기 ${state.queue.length}</span><span id="seat-count">좌석 ${state.seats.filter(x=>x.orderId).length}/${state.seats.length}</span></div></div>${scene()}<div class="shop-footer"><span><i class="dot"></i> 식권 자판기를 거쳐 입장</span><span>오늘 ${state.ledger.successfulOrders}그릇 서빙</span></div></div>
- <div class="panel orders-panel"><div class="section-heading"><h2>주문표</h2><span>${state.orders.filter(x=>x.status==='waiting').length}건 대기</span></div><div class="orders-grid">${state.seats.map(orderCard).join('')}</div><div class="order-foot">${o?`<span><b>${esc(recipeName(o.expected.recipeId))}</b> · ${gold(o.expected.orderPrice)} · ${esc(ingredientName(o.expected.noodleId))}</span>${button('cancel','주문 취소',{id:o.id,cls:'mini-button danger-text'})}`:'<span>손님이 착석하면 주문이 표시됩니다.</span>'}</div></div>
- </section><section class="panel workbench">
- <div class="section-heading workbench-heading"><h2>조리대</h2><span class="work-selected">${o?'선택 '+esc(recipeName(o.expected.recipeId)):'주문 대기 중'}</span></div>
- <div class="station"><h3><span class="step-no">1</span> 면 삶기 <small>초록 구간에서 건지기</small></h3><div class="noodle-choices">${p1Ingredients.filter(x=>x.category==='noodle').map(i=>button('noodle',img(i.id,'inline-icon')+`<span>${esc(i.nameKo)}</span><small>${stockCount(i.id)}</small>`,{id:i.id,cls:'noodle-choice '+(i.id===selectedNoodle?'selected':'')})).join('')}</div><div class="pots">${state.pots.map(potView).join('')}</div></div>
- <div class="station bowls-station"><h3><span class="step-no">2</span> 그릇 선택·세척 <small>더러운 그릇을 눌러 세척</small></h3><div class="bowls">${state.bowls.map(bowlView).join('')}</div></div>
- <div class="station"><h3><span class="step-no">3</span> 육수와 토핑</h3><div class="ingredients-group"><div class="broths">${p1Ingredients.filter(x=>x.category==='broth').map(x=>ingredientButton(x.id,'broth')).join('')}</div><div class="toppings">${p1Ingredients.filter(x=>x.category==='topping').map(x=>ingredientButton(x.id,'topping')).join('')}</div></div></div>
- <div class="serve-section"><div class="plate-info">${bowlSummary(b)}</div><div class="serve-actions">${button('discard-bowl','비우기',{cls:'button secondary',disabled:!b})}${button('serve','서빙하기 <span class="arrow">→</span>',{cls:'button primary serve-btn',disabled:!o||!b||!b.noodleId||!b.brothId})}</div><div class="action-guidance">${!o?'첫 손님이 식권을 구매 중이에요.':!b?'깨끗한 그릇을 먼저 골라 주세요.':!b.noodleId?'면을 고르고 냄비를 눌러 삶기 시작하세요.':!b.brothId?'주문에 맞는 육수와 토핑을 넣으세요.':'주문표와 구성을 비교한 후 서빙하세요.'}</div></div>
- </section></main>`
+ ensureKitchen(state)
+ return `${header()}<main class="action-layout">
+ <div class="ticket-rail">${state.seats.map(orderCard).join('')}</div>
+ <section class="action-stage panel"><div class="stage-top"><span>대기 <b id="queue-count">${state.queue.length}</b> · 좌석 <b>${state.seats.filter(x=>x.orderId).length}/4</b></span><span>${state.phase==='closing'?'마감 처리 중':'영업 중'} · ${state.ledger.successfulOrders}그릇 서빙</span></div>
+ <div class="map-holder">${scene()}</div>
+ <div class="action-hud"><div class="carry-panel"><div class="hud-label">들고 있는 물건</div><div class="carried-item">${bowlSummary(heldBowl(state))}</div></div>
+ <div id="interaction-status" class="interaction-status" aria-live="off"><div class="hud-label" id="station-name">시설 가까이 이동</div><strong id="station-hint">WASD 또는 방향키로 이동</strong></div>
+ <div class="pot-monitors">${state.pots.map(potHud).join('')}</div></div>
+ </section>
+ <div class="keyboard-guide"><span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> 이동</span><span><kbd>E</kbd> 집기·놓기</span><span><kbd>SPACE</kbd> 조리·서빙·세척</span><span><kbd>SHIFT</kbd> 달리기</span><span><kbd>Q</kbd> 면 폐기</span><span><kbd>ESC</kbd> 일시정지</span></div>
+ <div class="touch-controls"><div class="dpad"><button data-dir="ArrowUp" class="dir-up" aria-label="위로 이동">▲</button><button data-dir="ArrowLeft" class="dir-left" aria-label="왼쪽 이동">◀</button><button data-dir="ArrowDown" class="dir-down" aria-label="아래로 이동">▼</button><button data-dir="ArrowRight" class="dir-right" aria-label="오른쪽 이동">▶</button></div><div class="touch-actions"><button data-action="touch-carry">E<br><small>집기·놓기</small></button><button data-action="touch-use" class="use">SPACE<br><small>상호작용</small></button><button data-action="touch-discard" class="touch-q">Q 폐기</button></div></div>
+ </main>`
 }
 function resultsView(){
  const l=state.ledger,goal=l.sales>=tierP1.salesTarget
@@ -129,18 +123,28 @@ function render(){
   (saveError?'<div class="save-warning">저장 공간에 접근하지 못했어요. 새로고침 전에 주의하세요.</div>':'')+overlay()
  document.body.classList.toggle('playing',!titleScreen&&isTrading(state))
  canvas=document.querySelector<HTMLCanvasElement>('#shop-scene');ctx=canvas?.getContext('2d')??null
- if(ctx)drawScene(ctx,titleScreen||state.phase==='prep'?null:state,state.simTimeMs,settings.reduceMotion)
- if(canvas&&!titleScreen&&isTrading(state))canvas.addEventListener('click',e=>{
-  if(state.paused)return;const r=canvas!.getBoundingClientRect(),x=(e.clientX-r.left)*480/r.width,y=(e.clientY-r.top)*270/r.height
-  if(y<128||y>211)return
-  const seat=state.seats.reduce((best,cur,i)=>Math.abs(x-seatX(i,state.seats.length))<Math.abs(x-seatX(state.seats.indexOf(best),state.seats.length))?cur:best)
-  if(seat.orderId&&orderFor(state,seat.orderId))dispatch({type:'SELECT_ORDER',orderId:seat.orderId})
- })
+ if(ctx)drawKitchen(ctx,!titleScreen&&isTrading(state)?state:previewState,false,settings.reduceMotion)
  lastSignature=signature();updateNotice();updateLive()
 }
 function signature(){return [state.phase,state.paused,state.selectedOrderId,state.selectedBowlId,state.orders.map(o=>o.id+o.status).join(','),state.seats.map(s=>s.orderId).join(','),state.pots.map(x=>x.status).join(','),state.bowls.map(x=>x.status).join(','),state.queue.map(x=>x.id).join(',')].join('|')}
+function interact(key:'carry'|'use'|'discard'){
+ if(titleScreen||!isTrading(state)||state.paused||settingsOpen)return
+ const r=spatialAction(state,key)
+ if(r.result.ok){state=r.state;persist()}
+ if(r.result.message)setNotice(r.result.message,r.result.ok?(r.result.quality&&!r.result.quality.accepted?'bad':'good'):'bad')
+ playSound(r.result.quality?(r.result.quality.accepted?'success':'fail'):r.result.ok?'tap':'fail',settings.sound)
+ render()
+}
+function clearControls(){pressed.clear();touchDirections.clear();moving=false}
 function updateLive(){
  if(titleScreen||!isTrading(state))return
+ const k=ensureKitchen(state),st=nearest(state)
+ const status=document.querySelector<HTMLElement>('#interaction-status')
+ if(status){status.dataset.station=st?.id??'';status.classList.toggle('near',!!st)}
+ const name=document.querySelector('#station-name'),hint=document.querySelector('#station-hint')
+ if(name)name.textContent=st?.label??'주방'
+ if(hint)hint.textContent=interactionHint(state,st)
+ if(canvas){canvas.dataset.playerX=k.player.x.toFixed(2);canvas.dataset.playerY=k.player.y.toFixed(2);canvas.dataset.held=k.held?.id??''}
  const time=document.querySelector('#time-display');if(time)time.textContent=timeLabel((state.phase==='closing'?state.closingDeadlineMs??dayTargetMs:dayTargetMs)-state.simTimeMs)
  for(const el of document.querySelectorAll<HTMLElement>('[data-patience]')){const o=orderFor(state,el.dataset.patience??null);if(o){el.textContent=Math.max(0,Math.ceil((o.deadlineMs-state.simTimeMs)/1000))+'초';el.classList.toggle('urgent',o.deadlineMs-state.simTimeMs<15000)}}
  for(const el of document.querySelectorAll<HTMLElement>('[data-patience-bar]')){const o=orderFor(state,el.dataset.patienceBar??null);if(o){const f=Math.max(0,(o.deadlineMs-state.simTimeMs)/o.initialPatienceMs);el.style.width=(f*100)+'%';el.classList.toggle('urgent',f<0.25)}}
@@ -158,49 +162,61 @@ function updateLive(){
 app.addEventListener('click',event=>{
  const el=(event.target as Element).closest<HTMLElement>('[data-action]');if(!el||el.hasAttribute('disabled'))return
  const action=el.dataset.action,id=el.dataset.id??''
- const b=selectedBowl(),o=selectedOrder()
  switch(action){
- case 'new': if(hasSave&&!confirm('기존 진행 기록을 삭제하고 새 게임을 시작할까요?'))return;clearSave(store);state=initialState();titleScreen=false;settingsOpen=false;notice='';persist();render();break
- case 'continue': if(!hasSave)return;titleScreen=false;render();break
+ case 'new': if(hasSave&&!confirm('기존 진행 기록을 삭제하고 새 게임을 시작할까요?'))return;clearSave(store);state=initialState();resetKitchen(state);clearControls();titleScreen=false;settingsOpen=false;notice='';persist();render();break
+ case 'continue': if(!hasSave)return;titleScreen=false;if(isTrading(state))ensureKitchen(state);render();break
  case 'start':dispatch({type:'START_DAY'});break
  case 'buy':dispatch({type:'BUY_STOCK',ingredientId:id,packs:1});break
  case 'advance':dispatch({type:'ADVANCE_DAY'});break
- case 'settings':settingsOpen=true;if(!titleScreen&&isTrading(state)&&!state.paused){const r=transition(state,{type:'PAUSE'});state=r.state;persist()}render();break
+ case 'settings':clearControls();settingsOpen=true;if(!titleScreen&&isTrading(state)&&!state.paused){const r=transition(state,{type:'PAUSE'});state=r.state;persist()}render();break
  case 'close-settings':settingsOpen=false;render();break
- case 'pause':settingsOpen=true;dispatch({type:'PAUSE'});break
+ case 'pause':clearControls();settingsOpen=true;dispatch({type:'PAUSE'});break
  case 'resume':settingsOpen=false;acc=0;lastFrame=performance.now();dispatch({type:'RESUME'});break
  case 'title':settingsOpen=false;if(isTrading(state)&&!state.paused)state=transition(state,{type:'PAUSE'}).state;persist();titleScreen=true;render();break
- case 'order':dispatch({type:'SELECT_ORDER',orderId:id});break
- case 'bowl':dispatch({type:'SELECT_BOWL',bowlId:id});break
- case 'wash':dispatch({type:'WASH_BOWL',bowlId:id});break
- case 'noodle':if(!state.paused){selectedNoodle=id;playSound('tap',settings.sound);render()}break
- case 'pot':{const p=state.pots.find(p=>p.id===id);if(p?.status==='idle')dispatch({type:'START_BOIL',potId:id,noodleId:selectedNoodle,orderId:o?.id});else if(b)dispatch({type:'TRANSFER_NOODLE',potId:id,bowlId:b.id});else{setNotice('면을 담을 깨끗한 그릇을 선택하세요.','bad');updateNotice()}break}
- case 'discard-pot':if(confirm('삶는 면을 버릴까요?'))dispatch({type:'DISCARD_POT',potId:id});break
- case 'broth':if(b)dispatch({type:'ADD_BROTH',bowlId:b.id,brothId:id});break
- case 'topping':if(b)dispatch({type:'ADD_TOPPING',bowlId:b.id,toppingId:id});break
- case 'discard-bowl':if(b&&(!b.foodCost||confirm('그릇의 재료를 버릴까요?')))dispatch({type:'DISCARD_BOWL',bowlId:b.id});break
- case 'serve':if(b&&o)dispatch({type:'SERVE_ORDER',orderId:o.id,bowlId:b.id});break
- case 'cancel':if(confirm('이 주문을 취소할까요?'))dispatch({type:'CANCEL_ORDER',orderId:id});break
+ case 'touch-carry':interact('carry');break
+ case 'touch-use':interact('use');break
+ case 'touch-discard':interact('discard');break
  }
 })
 app.addEventListener('change',event=>{const el=event.target as HTMLInputElement,k=el.dataset.setting;if(k==='sound'||k==='reduceMotion'){settings={...settings,[k]:el.checked};if(hasSave)persist()}})
-function pauseOnBlur(){if(!titleScreen&&isTrading(state)&&!state.paused){state=transition(state,{type:'PAUSE'}).state;settingsOpen=false;persist();render()}}
+function pauseOnBlur(){clearControls();if(!titleScreen&&isTrading(state)&&!state.paused){state=transition(state,{type:'PAUSE'}).state;settingsOpen=false;persist();render()}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseOnBlur()})
 window.addEventListener('blur',pauseOnBlur)
 window.addEventListener('pagehide',()=>{if(hasSave){if(isTrading(state)&&!state.paused)state=transition(state,{type:'PAUSE'}).state;persist()}})
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!titleScreen&&isTrading(state)){if(state.paused){settingsOpen=false;dispatch({type:'RESUME'})}else{settingsOpen=true;dispatch({type:'PAUSE'})}}})
+window.addEventListener('keydown',e=>{
+ if(titleScreen||!isTrading(state))return
+ if(e.code==='Escape'){e.preventDefault();if(e.repeat)return;clearControls();if(state.paused){settingsOpen=false;acc=0;lastFrame=performance.now();dispatch({type:'RESUME'})}else{settingsOpen=true;dispatch({type:'PAUSE'})}return}
+ if(state.paused||settingsOpen)return
+ if(e.code in directionKeys||['Space','KeyE','KeyQ','ShiftLeft','ShiftRight'].includes(e.code)){
+  e.preventDefault()
+  if(directionKeys[e.code]||e.code.startsWith('Shift'))pressed.add(e.code)
+  else if(!e.repeat)interact(e.code==='KeyE'?'carry':e.code==='KeyQ'?'discard':'use')
+ }
+})
+window.addEventListener('keyup',e=>{pressed.delete(e.code);if(!titleScreen&&isTrading(state)&&(e.code in directionKeys||['Space','KeyE','KeyQ'].includes(e.code)))e.preventDefault()})
+app.addEventListener('pointerdown',e=>{
+ const el=(e.target as HTMLElement).closest<HTMLElement>('[data-dir]')
+ if(!el||state.paused||!isTrading(state))return
+ e.preventDefault();touchDirections.set(e.pointerId,el.dataset.dir!);try{el.setPointerCapture(e.pointerId)}catch{/* optional */}
+})
+window.addEventListener('pointerup',e=>touchDirections.delete(e.pointerId))
+window.addEventListener('pointercancel',e=>touchDirections.delete(e.pointerId))
 let lastLive=0
 function frame(now:number){
  const delta=Math.min(250,Math.max(0,now-lastFrame));lastFrame=now
  if(!titleScreen&&isTrading(state)&&!state.paused){
   const previousPhase=state.phase
+  const keys=new Set([...pressed,...touchDirections.values()]);const directions=[...keys].map(k=>directionKeys[k]).filter(Boolean)
+  const d={x:Math.sign(directions.reduce((a,v)=>a+v.x,0)),y:Math.sign(directions.reduce((a,v)=>a+v.y,0))}
+  moving=moveKitchen(state,d,delta,keys.has('ShiftLeft')||keys.has('ShiftRight'))
   acc+=delta
   while(acc>=50&&isTrading(state)&&!state.paused){state=transition(state,{type:'TICK',deltaMs:50}).state;acc-=50}
+  if(state.phase==='results'){resetKitchen(state);clearControls()}
   if(signature()!==lastSignature)render()
   if(state.phase!==previousPhase||now-lastSave>2000)persist()
- }else acc=0
+ }else {acc=0;moving=false}
  if(now-lastLive>65){updateLive();updateNotice();lastLive=now}
- if(ctx)drawScene(ctx,titleScreen||state.phase==='prep'?null:state,state.simTimeMs,settings.reduceMotion)
+ if(ctx)drawKitchen(ctx,!titleScreen&&isTrading(state)?state:previewState,moving,settings.reduceMotion)
  requestAnimationFrame(frame)
 }
 render();requestAnimationFrame(frame)
